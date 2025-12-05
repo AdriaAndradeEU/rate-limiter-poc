@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # --- Base de Datos SQL (Persistencia) ---
+  db:
+    image: postgres:15-alpine
+    container_name: rate_limiter_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: limiter_poc
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # --- Base de Datos en Memoria (Velocidad) ---
+  redis:
+    image: redis:alpine
+    container_name: rate_limiter_redis
+    restart: always
+    ports:
+      - "6379:6379"
+  # --- Backend (Python/FastAPI) ---
+  # Lo dejamos preparado, pero comentado hasta que creemos el Dockerfile
+  # backend:
+  #   build: ./backend
+  #   container_name: rate_limiter_backend
+  #   command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+  #   volumes:
+  #     - ./backend:/app
+  #   ports:
+  #     - "8000:8000"
+  #   environment:
+  #     DATABASE_URL: postgresql://admin:admin@db/limiter_poc
+  #     REDIS_URL: redis://redis:6379
+  #   depends_on:
+  #     - db
+  #     - redis
+
+  # --- Frontend (Next.js) ---
+  # Lo haremos correr fuera de Docker al principio para desarrollar más rápido,
+  # pero aquí quedaría su definición para producción.
+
+volumes:
+  postgres_data:
