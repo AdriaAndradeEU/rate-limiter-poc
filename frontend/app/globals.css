@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+:root {
+  /* Dark Tech Theme */
+  --background: #050505;
+  --foreground: #ededed;
+  
+  --primary: #3b82f6; /* Blue 500 */
+  --primary-glow: rgba(59, 130, 246, 0.5);
+  
+  --secondary: #8b5cf6; /* Violet 500 */
+  --secondary-glow: rgba(139, 92, 246, 0.5);
+
+  --success: #10b981; /* Emerald 500 */
+  --error: #ef4444; /* Red 500 */
+
+  --card-bg: #111111;
+  --card-border: #222222;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-card: var(--card-bg);
+  --color-card-border: var(--card-border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Custom Utilities */
+.glass-panel {
+    background: rgba(17, 17, 17, 0.7);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--card-border);
+}
+
+.text-gradient {
+    background: linear-gradient(to right, var(--primary), var(--secondary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.glow-effect {
+    box-shadow: 0 0 20px var(--primary-glow);
+}
