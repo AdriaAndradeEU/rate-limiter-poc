@@ -5,13 +5,28 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { TrafficMonitor } from "@/components/ui/TrafficMonitor";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowLeft, Settings, Activity, RefreshCw } from "lucide-react"; // Añadido RefreshCw
+import { ArrowLeft, Settings, Activity, RefreshCw } from "lucide-react";
 
+/**
+ * Página del Dashboard (Panel de Control).
+ * 
+ * Permite al administrador ajustar los parámetros del algoritmo Token Bucket
+ * en tiempo real y observar el impacto inmediato en el tráfico.
+ * 
+ * Funcionalidades:
+ * - Ajuste de Capacidad (Burst Limit).
+ * - Ajuste de Ventana de Tiempo (Refill Speed).
+ * - Interruptor de Auto-Refill.
+ * - Monitorización en vivo (Gráfica y Métricas).
+ */
 export default function DashboardPage() {
-    // Asegúrate de que tu contexto inicialice refillEnabled (puedes ponerle default true)
+    // Obtenemos el estado y las funciones de control del contexto global
     const { config, setConfig, state, resetQuota } = useRateLimit();
 
-    // Helper para manejar el cambio de refill con seguridad
+    /**
+     * Alterna el estado de recarga automática.
+     * Maneja el caso 'undefined' por seguridad (default a true).
+     */
     const toggleRefill = () => {
         setConfig({
             ...config,
@@ -21,6 +36,8 @@ export default function DashboardPage() {
 
     return (
         <div className="min-h-screen p-8 flex flex-col gap-8 max-w-4xl mx-auto">
+
+            {/* Header con Estado del Sistema */}
             <header className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <Link href="/">
@@ -35,6 +52,8 @@ export default function DashboardPage() {
                         <p className="text-neutral-500">System Administrator Dashboard</p>
                     </div>
                 </div>
+
+                {/* Indicador de Estado (Semáforo) */}
                 <div className="flex items-center gap-2">
                     <div className={`w-3 h-3 rounded-full ${state.tokens > 0 ? 'bg-emerald-500 shadow-[0_0_10px_#10b981]' : 'bg-red-500 shadow-[0_0_10px_#ef4444]'}`} />
                     <span className="text-sm font-mono text-neutral-400">{state.tokens > 0 ? 'SYSTEM OPERATIONAL' : 'THROTTLING ACTIVE'}</span>
@@ -42,7 +61,8 @@ export default function DashboardPage() {
             </header>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Configuration Panel */}
+
+                {/* --- Panel de Configuración --- */}
                 <Card className="md:col-span-1 border-blue-500/20">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
@@ -53,7 +73,7 @@ export default function DashboardPage() {
                     </CardHeader>
                     <CardContent className="space-y-6">
 
-                        {/* Max Requests Control */}
+                        {/* Slider: Capacidad Máxima (Burst) */}
                         <div className="space-y-2">
                             <div className="flex justify-between items-center">
                                 <label className="text-sm font-medium text-neutral-300">Burst Capacity (Tokens)</label>
@@ -64,13 +84,14 @@ export default function DashboardPage() {
                                 min="1"
                                 max="50"
                                 value={config.maxRequests}
+                                // Importante: parseInt para asegurar que enviamos números al backend
                                 onChange={(e) => setConfig({ ...config, maxRequests: parseInt(e.target.value) })}
                                 className="w-full h-2 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
                             />
                             <p className="text-xs text-neutral-500">Maximum number of concurrent requests allowed.</p>
                         </div>
 
-                        {/* Window Control */}
+                        {/* Slider: Ventana de Tiempo */}
                         <div className="space-y-2">
                             <div className="flex justify-between items-center">
                                 <label className="text-sm font-medium text-neutral-300">Refill Window (Seconds)</label>
@@ -87,7 +108,7 @@ export default function DashboardPage() {
                             <p className="text-xs text-neutral-500">Duration to fully refill the bucket.</p>
                         </div>
 
-                        {/* --- NUEVO: Refill Toggle --- */}
+                        {/* Switch: Auto-Refill */}
                         <div className="flex items-center justify-between p-3 rounded-lg bg-neutral-900/50 border border-neutral-800">
                             <div className="space-y-0.5">
                                 <label className="text-sm font-medium text-neutral-300">Auto-Refill</label>
@@ -95,7 +116,8 @@ export default function DashboardPage() {
                                     {config.refillEnabled !== false ? "Tokens regenerate automatically" : "Fixed quota mode (No refill)"}
                                 </p>
                             </div>
-                            {/* Custom Switch Component */}
+
+                            {/* Interruptor Visual Personalizado */}
                             <div
                                 className={`w-12 h-6 rounded-full p-1 cursor-pointer transition-colors border ${config.refillEnabled !== false
                                     ? 'bg-emerald-500/20 border-emerald-500/50'
@@ -110,7 +132,7 @@ export default function DashboardPage() {
                             </div>
                         </div>
 
-                        {/* Stats Info */}
+                        {/* Resumen de Tasa (Rate Calculation) */}
                         <div className="p-4 rounded bg-blue-900/10 border border-blue-900/30">
                             <div className="text-xs text-blue-300 font-mono flex justify-between items-center">
                                 <span>REFILL RATE:</span>
@@ -125,7 +147,7 @@ export default function DashboardPage() {
                     </CardContent>
                 </Card>
 
-                {/* Live Monitor */}
+                {/* --- Panel de Monitorización --- */}
                 <Card className="md:col-span-1 border-violet-500/20">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
@@ -135,7 +157,10 @@ export default function DashboardPage() {
                         <CardDescription>Real-time request processing monitoring</CardDescription>
                     </CardHeader>
                     <CardContent>
+                        {/* Gráfica SVG */}
                         <TrafficMonitor />
+
+                        {/* Métricas Numéricas */}
                         <div className="mt-4 grid grid-cols-2 gap-4">
                             <div className="p-3 bg-neutral-900/50 rounded border border-neutral-800 text-center">
                                 <div className="text-xs text-neutral-500 mb-1">AVAILABLE TOKENS</div>
@@ -149,13 +174,13 @@ export default function DashboardPage() {
                             </div>
                         </div>
 
-                        {/* Botón de Emergencia para Reset Manual (Solo visible si Refill está OFF) */}
+                        {/* Botón de Emergencia (Reset Manual) */}
                         {config.refillEnabled === false && (
                             <div className="mt-4">
                                 <Button
                                     variant="outline"
                                     className="w-full border-red-500/30 hover:bg-red-500/10 text-red-400"
-                                    onClick={() => resetQuota && resetQuota()} // Asegúrate de implementar esto en tu Context
+                                    onClick={() => resetQuota && resetQuota()}
                                 >
                                     <RefreshCw className="w-4 h-4 mr-2" />
                                     Manual Quota Reset

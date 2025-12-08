@@ -3,25 +3,29 @@
 import { useRateLimit } from "@/context/RateLimitContext";
 import { useEffect, useState, useRef, useMemo } from "react";
 
+/**
+ * Monitor de Tráfico en Tiempo Real.
+ * 
+ * Dibuja un gráfico de área (Area Chart) usando SVG puro que muestra
+ * el historial de uso de tokens en los últimos 50 "ticks".
+ * Se auto-escala dinámicamente si la capacidad configurada cambia.
+ */
 export function TrafficMonitor() {
     const { state, config } = useRateLimit();
 
     // Inicializamos con 50 puntos a 0 para que la gráfica empiece "plana"
-    // y no haga diagonales extrañas al principio.
+    // y evitamos diagonales extrañas al inicio de la carga.
     const [dataPoints, setDataPoints] = useState<{ t: number, v: number }[]>(
         Array(50).fill({ t: 0, v: 0 })
     );
 
     const prevMaxRef = useRef(config.maxRequests);
-    const MAX_POINTS = 50;
+    const MAX_POINTS = 50; // Ancho de la ventana histórica (en número de actualizaciones)
 
     useEffect(() => {
-        // Detectar cambio de escala drástico -> Limpiar gráfico para evitar picos visuales feos
-        // si bajamos mucho el límite de golpe.
+        // Detectar cambio de escala drástico (ej. de 100 a 10).
+        // Actualizamos la referencia pero mantenemos el historial visual para ver la caída.
         if (prevMaxRef.current !== config.maxRequests) {
-            // Opcional: Podríamos no limpiar si queremos ver la caída, 
-            // pero limpiar es más limpio visualmente.
-            // setDataPoints(Array(50).fill({ t: Date.now(), v: 0 })); 
             prevMaxRef.current = config.maxRequests;
         }
 
@@ -30,36 +34,38 @@ export function TrafficMonitor() {
             const currentVal = state.tokens ?? 0;
             const newPoint = { t: now, v: currentVal };
 
-            // Añadir nuevo al final y quitar el primero (Shift)
+            // Añadir nuevo punto al final y mantener tamaño fijo (Ventana Deslizante)
             const newHistory = [...prev, newPoint];
             return newHistory.slice(newHistory.length - MAX_POINTS);
         });
     }, [state.tokens, config.maxRequests]);
 
-    // Calcular máximo dinámico para el eje Y
+    // Calcular máximo dinámico para el eje Y (Auto-Scaling)
+    // El eje Y se adapta al valor más alto visible O a la capacidad configurada,
+    // lo que sea mayor. Esto evita que los picos antiguos se salgan de la gráfica.
     const maxValueInHistory = useMemo(() => Math.max(...dataPoints.map(p => p.v), 0), [dataPoints]);
     const yAxisMax = Math.max(config.maxRequests, maxValueInHistory, 1);
 
-    // Generar path
+    /**
+     * Genera el path SVG para dibujar la línea y el área.
+     * Mapea los valores del historial a coordenadas X,Y dentro del viewBox.
+     */
     const getPath = (width: number, height: number) => {
-        // No debería pasar con la inicialización, pero por seguridad
         if (dataPoints.length < 2) return { pathStr: "", lastX: 0, lastY: height };
 
         const stepX = width / (MAX_POINTS - 1);
 
         const points = dataPoints.map((p, i) => {
-            // X: El punto 0 está en 0 (izquierda). El último está en width (derecha).
+            // X: Escalonado uniformemente de izquierda a derecha.
             const x = i * stepX;
 
-            // Y: Invertido (0 arriba)
-            // Usamos yAxisMax para que si hay picos antiguos altos, no se salgan
+            // Y: Invertido (0 es arriba en SVG). Normalizado respecto a yAxisMax.
             const y = height - (p.v / yAxisMax) * height;
             return { x, y };
         });
 
+        // Construcción del comando SVG 'd'
         let path = `M ${points[0].x} ${points[0].y}`;
-
-        // Usamos líneas rectas (L) para estilo "monitor técnico"
         for (let i = 1; i < points.length; i++) {
             path += ` L ${points[i].x} ${points[i].y}`;
         }
@@ -67,15 +73,17 @@ export function TrafficMonitor() {
         return { pathStr: path, lastX: points[points.length - 1].x, lastY: points[points.length - 1].y };
     };
 
+    // Dimensiones lógicas del SVG (se escala con CSS)
     const W = 300;
     const H = 100;
     const { pathStr } = getPath(W, H);
 
-    // Cerrar área
+    // Cerrar área para el gradiente de fondo
     const areaPath = pathStr
         ? `${pathStr} L ${W} ${H} L 0 ${H} Z`
         : "";
 
+    // Lógica de colores semánticos (Verde/Naranja/Rojo)
     const currentTokens = state.tokens ?? 0;
     const isCritical = currentTokens === 0;
     const isLow = currentTokens < config.maxRequests * 0.3;
@@ -84,7 +92,7 @@ export function TrafficMonitor() {
     return (
         <div className="w-full h-48 bg-neutral-950/50 rounded-lg border border-neutral-800 relative overflow-hidden flex flex-col justify-between p-4 shadow-inner">
 
-            {/* Grid de fondo */}
+            {/* Grid de fondo estilo técnico */}
             <div className="absolute inset-0 opacity-10 pointer-events-none"
                 style={{
                     backgroundImage: `linear-gradient(#333 1px, transparent 1px), linear-gradient(90deg, #333 1px, transparent 1px)`,
@@ -92,7 +100,7 @@ export function TrafficMonitor() {
                 }}
             />
 
-            {/* Header Info */}
+            {/* Header con métricas numéricas */}
             <div className="flex justify-between items-start z-10">
                 <div>
                     <h3 className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Token Bucket Level</h3>
@@ -113,7 +121,7 @@ export function TrafficMonitor() {
                 </div>
             </div>
 
-            {/* Gráfico SVG */}
+            {/* Renderizado SVG */}
             <div className="absolute inset-x-0 bottom-0 h-32 z-0">
                 <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-full overflow-visible">
                     <defs>
@@ -128,7 +136,7 @@ export function TrafficMonitor() {
                 </svg>
             </div>
 
-            {/* Eje Y dinámico */}
+            {/* Etiquetas del Eje Y */}
             <div className="absolute right-2 top-12 bottom-2 flex flex-col justify-between text-[9px] text-neutral-600 font-mono z-10 pointer-events-none">
                 <span>{Math.round(yAxisMax)}</span>
                 <span>{Math.round(yAxisMax / 2)}</span>

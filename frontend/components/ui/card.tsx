@@ -1,6 +1,13 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+/**
+ * Componente contenedor Card (Tarjeta).
+ * 
+ * Bloque fundamental de la interfaz de usuario.
+ * Incluye la clase personalizada 'glass-panel' para efectos de desenfoque (backdrop-blur)
+ * si está definida en tu CSS global.
+ */
 const Card = React.forwardRef<
     HTMLDivElement,
     React.HTMLAttributes<HTMLDivElement>
@@ -16,6 +23,10 @@ const Card = React.forwardRef<
 ))
 Card.displayName = "Card"
 
+/**
+ * Cabecera de la tarjeta.
+ * Contenedor para el Título y la Descripción.
+ */
 const CardHeader = React.forwardRef<
     HTMLDivElement,
     React.HTMLAttributes<HTMLDivElement>
@@ -28,6 +39,12 @@ const CardHeader = React.forwardRef<
 ))
 CardHeader.displayName = "CardHeader"
 
+/**
+ * Título principal de la tarjeta.
+ * 
+ * Renderiza un <h3> con estilos de tipografía ajustados.
+ * Usa 'text-gradient' para efectos de color si está disponible en CSS.
+ */
 const CardTitle = React.forwardRef<
     HTMLParagraphElement,
     React.HTMLAttributes<HTMLHeadingElement>
@@ -43,6 +60,10 @@ const CardTitle = React.forwardRef<
 ))
 CardTitle.displayName = "CardTitle"
 
+/**
+ * Descripción o subtítulo de la tarjeta.
+ * Color atenuado (neutral-400) para texto secundario.
+ */
 const CardDescription = React.forwardRef<
     HTMLParagraphElement,
     React.HTMLAttributes<HTMLParagraphElement>
@@ -55,6 +76,10 @@ const CardDescription = React.forwardRef<
 ))
 CardDescription.displayName = "CardDescription"
 
+/**
+ * Contenedor de contenido principal.
+ * Tiene padding pero elimina el padding superior (pt-0) para alinearse con el Header.
+ */
 const CardContent = React.forwardRef<
     HTMLDivElement,
     React.HTMLAttributes<HTMLDivElement>
@@ -63,6 +88,10 @@ const CardContent = React.forwardRef<
 ))
 CardContent.displayName = "CardContent"
 
+/**
+ * Pie de página de la tarjeta.
+ * Útil para botones de acción o enlaces secundarios.
+ */
 const CardFooter = React.forwardRef<
     HTMLDivElement,
     React.HTMLAttributes<HTMLDivElement>

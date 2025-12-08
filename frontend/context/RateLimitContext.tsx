@@ -2,17 +2,22 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
+// --- Definiciones de Tipos (TypeScript) ---
+
+/** Configuración del Rate Limiter (controlada desde el Dashboard). */
 type RateLimitConfig = {
-    maxRequests: number;
-    windowSeconds: number;
-    refillEnabled?: boolean;
+    maxRequests: number;  // Capacidad del bucket (Burst)
+    windowSeconds: number; // Tiempo de expiración (Refill window)
+    refillEnabled?: boolean; // Interruptor de recarga automática
 };
 
+/** Estado en tiempo real del usuario (sincronizado con Redis). */
 type RateLimitState = {
-    tokens: number;
-    lastRefill: number; // No crítico en esta versión, mantenemos por compatibilidad
+    tokens: number;       // Tokens disponibles actualmente
+    lastRefill: number;   // Timestamp de última actualización (Ref visual)
 };
 
+/** Registro de una petición individual para el log visual. */
 type TransactionLog = {
     id: string;
     timestamp: number;
@@ -20,6 +25,7 @@ type TransactionLog = {
     latency: number;
 };
 
+/** Interfaz pública del Contexto. */
 type RateLimitContextType = {
     config: RateLimitConfig;
     setConfig: (config: RateLimitConfig) => void;
@@ -32,8 +38,15 @@ type RateLimitContextType = {
 
 const RateLimitContext = createContext<RateLimitContextType | undefined>(undefined);
 
+/**
+ * Proveedor de Contexto Global.
+ * 
+ * Maneja la lógica de conexión SSE con el backend y expone las funciones
+ * para modificar la configuración y realizar peticiones de prueba.
+ */
 export function RateLimitProvider({ children }: { children: React.ReactNode }) {
-    // Estado inicial
+
+    // Configuración local optimista (se sobrescribe si el servidor manda otra)
     const [config, setConfigState] = useState<RateLimitConfig>({
         maxRequests: 10,
         windowSeconds: 60,
@@ -47,7 +60,13 @@ export function RateLimitProvider({ children }: { children: React.ReactNode }) {
 
     const [logs, setLogs] = useState<TransactionLog[]>([]);
 
-    // 1. CONEXIÓN REAL AL STREAM DE DATOS (SSE)
+    /**
+     * Efecto: Conexión Server-Sent Events (SSE).
+     * 
+     * Se suscribe al endpoint /stream-status del backend.
+     * Escucha eventos en tiempo real para mantener la UI sincronizada
+     * entre múltiples pestañas (Dashboard y Playground).
+     */
     useEffect(() => {
         const eventSource = new EventSource("http://localhost:8000/stream-status");
 
@@ -55,17 +74,17 @@ export function RateLimitProvider({ children }: { children: React.ReactNode }) {
             try {
                 const data = JSON.parse(event.data);
 
-                // 1. Actualizar tokens
+                // 1. Sincronizar tokens (La gráfica se mueve aquí)
                 setState(prev => ({
                     ...prev,
                     tokens: data.tokens
                 }));
 
-                // 2. NUEVO: Actualizar Configuración automáticamente si el servidor envía "max"
-                // (Requiere que tu backend envíe "max" en el JSON del SSE)
+                // 2. Sincronizar Configuración (El texto 'Capacity' cambia aquí)
+                // Si el servidor nos informa de un cambio de límite (ej. desde otra pestaña),
+                // actualizamos nuestro estado local.
                 if (data.max !== undefined) {
                     setConfigState(prev => {
-                        // Solo actualizamos si ha cambiado para evitar re-renders
                         if (prev.maxRequests !== data.max) {
                             return { ...prev, maxRequests: data.max };
                         }
@@ -81,13 +100,16 @@ export function RateLimitProvider({ children }: { children: React.ReactNode }) {
         return () => eventSource.close();
     }, []);
 
-    // 2. CONFIGURACIÓN: Enviamos cambios al servidor real
+    /**
+     * Envía la nueva configuración al Backend.
+     * Usa actualización optimista para respuesta inmediata en UI.
+     */
     const setConfig = useCallback(async (newConfig: RateLimitConfig) => {
-        setConfigState(newConfig); // UI Optimista
+        setConfigState(newConfig);
 
         try {
             await fetch("http://localhost:8000/admin/set-limit", {
-                method: "POST", // <--- ¡AQUÍ ESTABA EL FALLO!
+                method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     user_ip: "127.0.0.1",
@@ -101,14 +123,16 @@ export function RateLimitProvider({ children }: { children: React.ReactNode }) {
         }
     }, []);
 
-    // 3. PETICIÓN: Golpeamos al API real
+    /**
+     * Realiza una petición de prueba al endpoint protegido.
+     * Retorna true si fue exitosa (200), false si fue bloqueada (429).
+     */
     const attemptRequest = useCallback(async () => {
         const start = Date.now();
         let success = false;
         let status: "success" | "blocked" = "blocked";
 
         try {
-            // Llamada REAL al backend
             const res = await fetch("http://localhost:8000/api/data");
 
             if (res.ok) {
@@ -122,20 +146,23 @@ export function RateLimitProvider({ children }: { children: React.ReactNode }) {
             console.error("Error de conexión", e);
         }
 
-        // Logging para la UI
+        // Registrar transacción en el log visual
         const end = Date.now();
         setLogs(prev => [{
             id: Math.random().toString(36).substring(7),
             timestamp: end,
             status,
             latency: end - start
-        }, ...prev].slice(0, 50));
+        }, ...prev].slice(0, 50)); // Mantenemos solo los últimos 50 logs
 
         return success;
     }, []);
 
     const clearLogs = () => setLogs([]);
 
+    /**
+     * Botón de Pánico: Borra la clave de Redis para desbloquear al usuario inmediatamente.
+     */
     const resetQuota = useCallback(async () => {
         try {
             await fetch("http://localhost:8000/admin/reset-quota", { method: "POST" });
